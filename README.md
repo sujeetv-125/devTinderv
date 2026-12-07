@@ -13,6 +13,8 @@ This repository contains the backend REST API, built with Node.js, Express, Mong
 - Received-request and accepted-connection lists.
 - Account deletion with related connection activity cleanup.
 - Password hashing, environment-based secrets, safe user serialization, and baseline HTTP security headers.
+- Exact-origin CORS policy with browser Origin validation for state-changing requests.
+- Process-local rate limiting for signup and login.
 
 ## Tech stack
 
@@ -41,7 +43,8 @@ This repository contains the backend REST API, built with Node.js, Express, Mong
    ```
 
 4. Set `MONGODB_URI` and a random `JWT_SECRET` of at least 32 characters in `.env`. Never commit `.env`.
-5. Start the API:
+5. If a browser frontend calls the API, set `FRONTEND_ORIGINS` to its exact origin (or comma-separated origins), for example `http://localhost:5173`. Do not include a path or trailing slash.
+6. Start the API:
 
    ```bash
    npm run dev
@@ -63,6 +66,9 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 | `JWT_SECRET` | Yes | Random secret with at least 32 characters |
 | `PORT` | No | Defaults to `7777` |
 | `NODE_ENV` | No | Set to `production` when deployed |
+| `FRONTEND_ORIGINS` | Browser use | Comma-separated exact HTTP(S) origins; no wildcard, path, or trailing slash |
+
+Browser requests carrying an unlisted `Origin` are rejected. Requests without an `Origin` header remain usable for command-line and server-to-server clients. Credentialed browser requests must use `credentials: "include"`.
 
 ## API reference
 
@@ -139,19 +145,15 @@ Skill compatibility is the stronger of shared-skill overlap and complementary-sk
 
 ## Security notes and deployment limitations
 
-- Passwords are hashed with bcrypt.
-- Password fields are excluded from normal model queries and JSON responses.
+- Passwords are hashed with bcrypt and excluded from normal model queries and JSON responses.
 - Database credentials and JWT secrets are read from environment variables.
 - Authentication cookies are HTTP-only, use `SameSite=Strict`, and use `Secure` in production.
 - Profile updates use an explicit field allowlist and schema validation.
 - Connection actions prevent self-interactions and duplicate interactions in either direction.
-- The API sets baseline browser security headers and limits JSON request bodies to 20 KB.
-
-Before production deployment:
-
+- Exact-origin CORS and Origin checks protect browser state-changing requests. This is not a replacement for reviewing the deployment's cookie, HTTPS, and frontend architecture.
+- Signup and login are limited to 10 attempts per IP per 15-minute window in each Node.js process. This in-memory limiter is a basic abuse control, not a distributed production limiter; use Redis or an API gateway for multi-instance deployments.
+- Do not enable Express proxy trust broadly. Configure only the known reverse-proxy hops before relying on client IP rate limiting.
 - Serve the API only over HTTPS and configure the correct trusted proxy settings before relying on secure cookies or HSTS.
-- Add a distributed rate limiter for login, signup, and other sensitive routes.
-- Configure and test CORS/CSRF protections for the actual frontend deployment origin. The current API does not include a CORS allowlist.
 - Review cookie settings if the frontend and API are hosted on different sites; `SameSite=Strict` may prevent the browser from sending the session cookie.
 - Add monitoring, backups, and integration tests against an isolated MongoDB database.
 - Credentials that have ever been committed to a public repository must be rotated. Removing them from the latest commit does not remove them from Git history. Rotate the MongoDB database user's password and JWT secret before using this code.
@@ -164,7 +166,7 @@ Run the test suite:
 npm test
 ```
 
-Tests cover the matching algorithm, signup/profile validation, the health endpoint, baseline response headers, and JSON 404 handling. GitHub Actions runs `npm ci`, `npm audit --audit-level=high`, and `npm test` on pushes and pull requests to `main`. The current suite does not yet exercise authenticated routes against a real test database.
+Tests cover matching, signup/profile validation, health/security headers, CORS preflight, rejection of unlisted origins, login rate limiting, and JSON 404 handling. GitHub Actions runs `npm ci`, `npm audit --audit-level=high`, and `npm test` on pushes and pull requests to `main`. Authenticated database-backed workflows are not yet covered.
 
 ## Project structure
 
@@ -173,6 +175,8 @@ src/
 ├── app.js
 ├── auth.js
 ├── config/database.js
+├── middleware/
+│   └── security.js
 ├── models/
 │   ├── connectionRequest.js
 │   └── user.js
@@ -192,7 +196,7 @@ tests/
 
 ## Roadmap
 
-- Authenticated route integration tests against an isolated MongoDB database.
 - Distributed rate limiting and structured request logging.
+- Authenticated route integration tests against an isolated MongoDB database.
 - OpenAPI documentation and deployment pipeline.
 - Frontend dashboard for discovery and collaboration profiles.
