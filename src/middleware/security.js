@@ -87,10 +87,13 @@ function createAuthRateLimiter(options = {}) {
       return res.status(429).json({ message: "Too many authentication attempts. Try again later." });
     }
 
-    // Opportunistically remove expired entries to bound stale state.
+    // Bound memory use under high-cardinality source-IP traffic.
     if (buckets.size > 10000) {
       for (const [address, entry] of buckets) {
         if (currentTime >= entry.resetAt) buckets.delete(address);
+      }
+      while (buckets.size > 10000) {
+        buckets.delete(buckets.keys().next().value);
       }
     }
 
