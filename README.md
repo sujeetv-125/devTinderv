@@ -166,7 +166,9 @@ Run the test suite:
 npm test
 ```
 
-Tests cover matching, signup/profile validation, health/security headers, CORS preflight, rejection of unlisted origins, login rate limiting, and JSON 404 handling. GitHub Actions runs `npm ci`, `npm audit --audit-level=high`, and `npm test` on pushes and pull requests to `main`. Authenticated database-backed workflows are not yet covered.
+Unit tests cover matching, signup/profile validation, health/security headers, CORS preflight, rejection of unlisted origins, login rate limiting, and JSON 404 handling. MongoDB-backed integration tests exercise signup/login/profile access, recipient-only connection review, accepted connection retrieval, and duplicate signup handling.
+
+Run unit and HTTP tests with `npm test`. Start a local MongoDB instance and run `npm run test:integration` for database-backed tests. GitHub Actions runs both suites against a MongoDB 7 service, alongside `npm ci` and `npm audit --audit-level=high`, on pushes and pull requests to `main`.
 
 ## Project structure
 
