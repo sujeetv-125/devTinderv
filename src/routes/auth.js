@@ -10,7 +10,7 @@ function cookieOptions() {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: "strict",
     path: "/",
     maxAge: COOKIE_MAX_AGE,
   };
@@ -65,7 +65,7 @@ authRouter.post("/logout", (_req, res) => {
   return res.clearCookie("token", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: "strict",
     path: "/",
   }).json({ message: "Logged out successfully." });
 });
