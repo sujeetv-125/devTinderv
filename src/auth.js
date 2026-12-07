@@ -11,8 +11,8 @@ async function userAuth(req, res, next) {
     const user = await User.findById(payload.sub).select("+password +passwordChangedAt");
     if (!user) return res.status(401).json({ message: "Session is no longer valid." });
 
-    // Changing a password invalidates tokens issued before that change.
-    if (user.passwordChangedAt && payload.iat * 1000 < user.passwordChangedAt.getTime()) {
+    // JWT iat is measured in whole seconds, so compare at the same precision.
+    if (user.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
       return res.status(401).json({ message: "Your password changed. Please log in again." });
     }
 
