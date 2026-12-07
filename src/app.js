@@ -5,6 +5,7 @@ const authRouter = require("./routes/auth");
 const profileRouter = require("./routes/profile");
 const requestRouter = require("./routes/requests");
 const userRouter = require("./routes/users");
+const { createSecurityMiddleware, createAuthRateLimiter } = require("./middleware/security");
 
 function createApp() {
   const app = express();
@@ -20,8 +21,13 @@ function createApp() {
     }
     next();
   });
+
+  app.use(createSecurityMiddleware());
   app.use(express.json({ limit: "20kb" }));
   app.use(cookieParser());
+
+  const authRateLimiter = createAuthRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
+  app.use(["/api/v1/signup", "/api/v1/login", "/signup", "/login"], authRateLimiter);
 
   app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok", service: "devbridge-api" });
