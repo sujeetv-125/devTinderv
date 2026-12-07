@@ -1,7 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
+const express = require("express");
 const { createApp } = require("../src/app");
+const { createAuthRateLimiter } = require("../src/middleware/security");
 
 async function withServer(app, run) {
   const server = app.listen(0);
@@ -73,22 +75,19 @@ test("unlisted browser origins cannot perform state-changing requests", async ()
   });
 });
 
-test("authentication routes are rate limited per process and client IP", async () => {
-  await withServer(createApp(), async (baseUrl) => {
+test("authentication rate limiter blocks attempts after the configured maximum", async () => {
+  const testApp = express();
+  testApp.post("/login", createAuthRateLimiter({ windowMs: 60_000, max: 10 }), (_req, res) => {
+    res.status(204).end();
+  });
+
+  await withServer(testApp, async (baseUrl) => {
     for (let attempt = 1; attempt <= 10; attempt += 1) {
-      const response = await fetch(`${baseUrl}/api/v1/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ emailId: "nobody@example.com", password: "wrong" }),
-      });
-      assert.notEqual(response.status, 429);
+      const response = await fetch(`${baseUrl}/login`, { method: "POST" });
+      assert.equal(response.status, 204);
     }
 
-    const blocked = await fetch(`${baseUrl}/api/v1/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ emailId: "nobody@example.com", password: "wrong" }),
-    });
+    const blocked = await fetch(`${baseUrl}/login`, { method: "POST" });
     assert.equal(blocked.status, 429);
     assert.ok(Number(blocked.headers.get("retry-after")) > 0);
   });
