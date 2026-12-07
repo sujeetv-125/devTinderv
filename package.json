@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node --env-file=.env src/app.js",
     "dev": "node --watch --env-file=.env src/app.js",
-    "test": "node --test",
+    "test": "node --test tests/*.test.js",
     "test:integration": "node --test tests/integration/*.test.js"
   },
   "engines": {
